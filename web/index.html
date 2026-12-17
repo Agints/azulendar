@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azulendar Lite — Metro Police Department Watch Roster</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">A</div>
+        <div class="brand-copy">
+          <div class="brand-name">Azulendar <span class="edition-tag">Lite</span></div>
+          <div class="brand-org">Metro Police Department</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-btn active" data-view="roster" type="button">Watch Roster</button>
+        <button class="nav-btn" data-view="trades" type="button">
+          Shift Trades
+          <span class="nav-badge" id="pending-trade-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-meta">
+        <div class="meta-row">
+          <span class="meta-label">License</span>
+          <span class="meta-value">Apache 2.0</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">API Docs</span>
+          <a class="meta-link" href="/docs" target="_blank" rel="noopener">OpenAPI /docs</a>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">Health</span>
+          <a class="meta-link" href="/health" target="_blank" rel="noopener">GET /health</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="view-title">Watch &amp; Shift Roster</h1>
+          <span class="status-pill" id="health-pill">System Ready</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="btn-export-csv" type="button">Export CSV</button>
+          <button class="btn btn-secondary" id="btn-open-trade" type="button">Request Trade</button>
+          <button class="btn btn-primary" id="btn-open-shift" type="button">Assign Shift</button>
+        </div>
+      </header>
+
+      <section class="summary-strip" aria-label="Roster Metrics">
+        <div class="metric-card">
+          <span class="metric-label">Total Shifts</span>
+          <span class="metric-value" id="metric-total">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">On Duty</span>
+          <span class="metric-value metric-emerald" id="metric-on-duty">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Covered</span>
+          <span class="metric-value metric-azul" id="metric-covered">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Pending Trades</span>
+          <span class="metric-value metric-amber" id="metric-pending">0</span>
+        </div>
+      </section>
+
+      <section class="focal-sheet view-panel active" id="view-roster" aria-label="Watch Roster Table">
+        <div class="toolbar">
+          <div class="filter-group">
+            <select id="filter-watch" aria-label="Filter by Watch">
+              <option value="">All Watches</option>
+              <option value="1st Watch">1st Watch (06:00-14:00)</option>
+              <option value="2nd Watch">2nd Watch (14:00-22:00)</option>
+              <option value="3rd Watch">3rd Watch (22:00-06:00)</option>
+            </select>
+            <select id="filter-division" aria-label="Filter by Division">
+              <option value="">All Divisions</option>
+              <option value="Central Division">Central Division</option>
+              <option value="Harbor Division">Harbor Division</option>
+              <option value="North Division">North Division</option>
+              <option value="East Division">East Division</option>
+            </select>
+            <select id="filter-status" aria-label="Filter by Status">
+              <option value="">All Statuses</option>
+              <option value="On Duty">On Duty</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Covered">Covered</option>
+              <option value="Off">Off</option>
+            </select>
+          </div>
+          <input
+            type="search"
+            id="filter-search"
+            class="search-input"
+            placeholder="Search officer, badge, or beat..."
+            aria-label="Search roster"
+          />
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Officer</th>
+                <th>Badge</th>
+                <th>Division</th>
+                <th>Watch</th>
+                <th>Hours</th>
+                <th>Beat</th>
+                <th>Status</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="roster-tbody">
+              <tr><td colspan="8" class="empty-cell">Loading roster...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="focal-sheet view-panel" id="view-trades" aria-label="Peer Shift Trades">
+        <div class="toolbar">
+          <div class="filter-group">
+            <select id="filter-trade-status" aria-label="Filter Trades by Status">
+              <option value="">All Trade Requests</option>
+              <option value="Pending">Pending</option>
+              <option value="Approved">Approved</option>
+              <option value="Denied">Denied</option>
+            </select>
+          </div>
+          <span class="toolbar-hint">Supervisor approval updates the shift roster automatically.</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Shift</th>
+                <th>Requesting Officer</th>
+                <th>Covering Officer</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th class="col-actions">Supervisor Review</th>
+              </tr>
+            </thead>
+            <tbody id="trades-tbody">
+              <tr><td colspan="7" class="empty-cell">Loading shift trades...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-over Drawer for Shift Assignment / Edit -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+  <aside class="drawer" id="shift-drawer" aria-hidden="true" hidden>
+    <div class="drawer-header">
+      <h2 id="shift-drawer-title">Assign Shift</h2>
+      <button class="btn-icon" data-close-drawer type="button" aria-label="Close">Close</button>
+    </div>
+    <form id="shift-form" class="drawer-form">
+      <input type="hidden" id="shift-id" />
+      <label>
+        <span>Officer Name</span>
+        <input type="text" id="shift-officer" required placeholder="e.g., Jordan Reyes" />
+      </label>
+      <div class="form-row">
+        <label>
+          <span>Badge Number</span>
+          <input type="text" id="shift-badge" required placeholder="MPD-1901" />
+        </label>
+        <label>
+          <span>Rank</span>
+          <input type="text" id="shift-rank" required value="Officer" />
+        </label>
+      </div>
+      <div class="form-row">
+        <label>
+          <span>Division</span>
+          <select id="shift-division" required>
+            <option value="Central Division">Central Division</option>
+            <option value="Harbor Division">Harbor Division</option>
+            <option value="North Division">North Division</option>
+            <option value="East Division">East Division</option>
+          </select>
+        </label>
+        <label>
+          <span>Watch</span>
+          <select id="shift-watch" required>
+            <option value="1st Watch">1st Watch</option>
+            <option value="2nd Watch">2nd Watch</option>
+            <option value="3rd Watch">3rd Watch</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-row">
+        <label>
+          <span>Date</span>
+          <input type="date" id="shift-date" required value="2026-05-04" />
+        </label>
+        <label>
+          <span>Beat</span>
+          <input type="text" id="shift-beat" placeholder="Beat 114" />
+        </label>
+      </div>
+      <div class="form-row">
+        <label>
+          <span>Start Time</span>
+          <input type="time" id="shift-start" required value="06:00" />
+        </label>
+        <label>
+          <span>End Time</span>
+          <input type="time" id="shift-end" required value="14:00" />
+        </label>
+      </div>
+      <label>
+        <span>Status</span>
+        <select id="shift-status" required>
+          <option value="Scheduled">Scheduled</option>
+          <option value="On Duty">On Duty</option>
+          <option value="Covered">Covered</option>
+          <option value="Off">Off</option>
+        </select>
+      </label>
+      <label>
+        <span>Notes</span>
+        <textarea id="shift-notes" rows="2" placeholder="Optional assignment notes"></textarea>
+      </label>
+      <div class="drawer-footer">
+        <button class="btn btn-secondary" data-close-drawer type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save Shift</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- Slide-over Drawer for Peer Shift-Trade Request -->
+  <aside class="drawer" id="trade-drawer" aria-hidden="true" hidden>
+    <div class="drawer-header">
+      <h2>Submit Peer Shift-Trade</h2>
+      <button class="btn-icon" data-close-drawer type="button" aria-label="Close">Close</button>
+    </div>
+    <form id="trade-form" class="drawer-form">
+      <label>
+        <span>Select Shift</span>
+        <select id="trade-shift-id" required></select>
+      </label>
+      <label>
+        <span>Requesting Officer</span>
+        <input type="text" id="trade-requesting" required placeholder="Current assigned officer" />
+      </label>
+      <label>
+        <span>Covering Officer</span>
+        <input type="text" id="trade-covering" required placeholder="Peer officer covering shift" />
+      </label>
+      <label>
+        <span>Reason</span>
+        <textarea id="trade-reason" rows="3" placeholder="Reason for peer shift trade"></textarea>
+      </label>
+      <div class="drawer-footer">
+        <button class="btn btn-secondary" data-close-drawer type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Submit Request</button>
+      </div>
+    </form>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

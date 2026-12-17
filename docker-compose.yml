@@ -1,0 +1,19 @@
+services:
+  azulendar-lite:
+    build: .
+    container_name: azulendar-lite
+    ports:
+      - "8000:8000"
+    environment:
+      - AZULENDAR_DB_PATH=/app/data/azulendar_lite.db
+    volumes:
+      - azulendar_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  azulendar_data:
